@@ -85,7 +85,7 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   gap: 1.5rem;
-  max-width: 1100px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 1.5rem clamp(1rem, 4vw, 2rem) 4rem;
 }
@@ -127,6 +127,8 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
 }
 
 .field .hint { font-weight: 400; opacity: .8; }
+.field__note { font-size: .72rem; color: var(--text-muted); }
+.field select:disabled { opacity: .55; cursor: not-allowed; }
 
 input[type="text"],
 input[type="date"],
@@ -237,6 +239,60 @@ button:focus-visible {
 .stat__value { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
 .stat__label { font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
 
+/* --- Toolbar: week nav (left) + view toggle (right) ------------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-bottom: .9rem;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-right: auto;
+}
+
+.week-nav[hidden] { display: none; }
+
+.week-nav__label {
+  font-size: .875rem;
+  font-weight: 700;
+  min-width: 10.5ch;
+  text-align: center;
+}
+
+.view-toggle {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.view-toggle__btn {
+  padding: .3rem .85rem;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.view-toggle__btn.is-active {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.view-toggle__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* --- Schedule --------------------------------------------------- */
 
 .day { margin-bottom: 1.5rem; }
@@ -315,6 +371,95 @@ button:focus-visible {
 }
 
 .chip--type-game { color: var(--accent); border-color: var(--accent); }
+
+/* --- Week view (Sunday–Saturday) -------------------------------- */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.week__day {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  min-height: 150px;
+  padding: .5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.week__day--today { border-color: var(--accent); background: var(--accent-soft); }
+.week__day--past { opacity: .6; }
+
+.week__day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem;
+  padding-bottom: .35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.week__dow {
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--text-muted);
+}
+
+.week__date { font-size: 1rem; font-weight: 700; line-height: 1; }
+.week__day--today .week__date { color: var(--accent); }
+
+.week__empty { font-size: .72rem; color: var(--text-muted); margin: auto 0; text-align: center; }
+
+.week-event {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: .35rem .45rem;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--kid-color, var(--accent));
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.week-event:hover { border-color: var(--accent); }
+.week-event--past { opacity: .6; }
+
+/* Columns are narrow, so each line is clipped rather than wrapped —
+   the full text is in the card's title attribute. */
+.week-event > span {
+  display: block;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-event__time { font-size: .72rem; font-weight: 700; }
+.week-event__title { font-size: .78rem; font-weight: 600; }
+.week-event__meta { font-size: .68rem; color: var(--text-muted); }
+
+@media (max-width: 900px) {
+  .week-event > span { white-space: normal; }
+}
+
+@media (max-width: 900px) {
+  .week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .week__day { min-height: 0; }
+}
+
+@media (max-width: 520px) {
+  .week { grid-template-columns: minmax(0, 1fr); }
+}
 
 .empty {
   padding: 2.5rem 1rem;

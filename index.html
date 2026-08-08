@@ -53,6 +53,7 @@
           <option value="past">Past</option>
           <option value="all">Everything</option>
         </select>
+        <small class="field__note" id="filter-range-note" hidden>Week view shows the selected week.</small>
       </div>
 
       <div class="field">
@@ -76,6 +77,21 @@
       <div class="stats" id="stats" role="status" aria-live="polite"></div>
 
       <h2 id="schedule-heading" class="visually-hidden">Schedule</h2>
+
+      <div class="toolbar">
+        <div class="week-nav" id="week-nav" hidden>
+          <button type="button" class="btn btn--sm" id="week-prev-btn" aria-label="Previous week">‹</button>
+          <span class="week-nav__label" id="week-label" aria-live="polite"></span>
+          <button type="button" class="btn btn--sm" id="week-next-btn" aria-label="Next week">›</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="week-today-btn">This week</button>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Schedule view">
+          <button type="button" class="view-toggle__btn is-active" id="view-list-btn" aria-pressed="true">List</button>
+          <button type="button" class="view-toggle__btn" id="view-week-btn" aria-pressed="false">Week</button>
+        </div>
+      </div>
+
       <div id="schedule"></div>
 
       <p class="empty" id="empty-state" hidden>

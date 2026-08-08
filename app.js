@@ -9,6 +9,8 @@
   'use strict';
 
   const STORAGE_KEY = 'sideline.v1';
+  const VIEW_KEY = 'sideline.view';
+  const DAY_MS = 86400000;
 
   const KID_COLORS = [
     '#2563eb', '#db2777', '#059669', '#d97706',
@@ -33,6 +35,12 @@
     range: 'upcoming',
     search: ''
   };
+
+  /** 'list' or 'week'. */
+  let view = 'list';
+
+  /** Sunday that starts the week shown in week view. */
+  let weekStart = startOfWeek(new Date());
 
   /** id of the event currently open in the dialog, or null when adding. */
   let editingEventId = null;
@@ -143,6 +151,20 @@
     return d;
   }
 
+  /** Midnight on the Sunday of the week containing `date`. */
+  function startOfWeek(date) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - d.getDay());
+    return d;
+  }
+
+  function addDays(date, days) {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+
   function formatTime(date) {
     return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
@@ -185,33 +207,40 @@
 
   /* --- Filtering & grouping ------------------------------------- */
 
+  /**
+   * Kid / type / search filters — everything except the time range, which
+   * list view takes from the "When" select and week view takes from the
+   * week being shown.
+   */
+  function matchesFilters(event) {
+    if (!parseStart(event)) return false;
+    if (filters.kidId !== 'all' && event.kidId !== filters.kidId) return false;
+    if (filters.type !== 'all' && event.type !== filters.type) return false;
+
+    const search = filters.search.trim().toLowerCase();
+    if (!search) return true;
+
+    const kid = kidById(event.kidId);
+    const haystack = [
+      kid && kid.name, event.sport, event.opponent,
+      event.location, event.notes, TYPE_LABELS[event.type]
+    ].filter(Boolean).join(' ').toLowerCase();
+    return haystack.includes(search);
+  }
+
   function visibleEvents() {
     const now = new Date();
-    const today = startOfToday();
-    const weekOut = new Date(today.getTime() + 7 * 86400000);
-    const search = filters.search.trim().toLowerCase();
+    const weekOut = new Date(startOfToday().getTime() + 7 * DAY_MS);
 
     return state.events
       .filter((event) => {
+        if (!matchesFilters(event)) return false;
+
         const start = parseStart(event);
-        if (!start) return false;
-
-        if (filters.kidId !== 'all' && event.kidId !== filters.kidId) return false;
-        if (filters.type !== 'all' && event.type !== filters.type) return false;
-
         const end = endOf(event) || start;
         if (filters.range === 'upcoming' && end < now) return false;
         if (filters.range === 'week' && (end < now || start >= weekOut)) return false;
         if (filters.range === 'past' && end >= now) return false;
-
-        if (search) {
-          const kid = kidById(event.kidId);
-          const haystack = [
-            kid && kid.name, event.sport, event.opponent,
-            event.location, event.notes, TYPE_LABELS[event.type]
-          ].filter(Boolean).join(' ').toLowerCase();
-          if (!haystack.includes(search)) return false;
-        }
 
         return true;
       })
@@ -219,6 +248,17 @@
         const diff = parseStart(a) - parseStart(b);
         return filters.range === 'past' ? -diff : diff;
       });
+  }
+
+  /** Events inside `[from, to)`, sorted by start time. */
+  function eventsBetween(from, to) {
+    return state.events
+      .filter((event) => {
+        if (!matchesFilters(event)) return false;
+        const start = parseStart(event);
+        return start >= from && start < to;
+      })
+      .sort((a, b) => parseStart(a) - parseStart(b));
   }
 
   /** Group a sorted event list into `[{ dateKey, date, events }]`. */
@@ -295,6 +335,11 @@
   }
 
   function renderSchedule() {
+    if (view === 'week') renderWeek();
+    else renderList();
+  }
+
+  function renderList() {
     const container = $('#schedule');
     const events = visibleEvents();
     const emptyState = $('#empty-state');
@@ -350,6 +395,96 @@
     </button>`;
   }
 
+  /* --- Week view ------------------------------------------------ */
+
+  function renderWeek() {
+    const weekEnd = addDays(weekStart, 7);
+    const events = eventsBetween(weekStart, weekEnd);
+    const todayKey = toDateInput(new Date());
+
+    // One bucket per day so empty days still render a column.
+    const byDay = new Map();
+    for (let i = 0; i < 7; i += 1) byDay.set(toDateInput(addDays(weekStart, i)), []);
+    events.forEach((event) => byDay.get(toDateInput(parseStart(event))).push(event));
+
+    $('#empty-state').hidden = true;
+    $('#week-label').textContent = weekRangeLabel(weekStart, addDays(weekStart, 6));
+
+    $('#schedule').innerHTML = `<div class="week">${
+      Array.from(byDay.entries()).map(([key, dayEvents]) => {
+        const date = new Date(`${key}T00:00`);
+        const isToday = key === todayKey;
+        const isPast = date < startOfToday();
+
+        return `<section class="week__day${isToday ? ' week__day--today' : ''}${isPast ? ' week__day--past' : ''}">
+          <div class="week__day-head">
+            <span class="week__dow">${escapeHtml(date.toLocaleDateString(undefined, { weekday: 'short' }))}</span>
+            <span class="week__date">${date.getDate()}</span>
+          </div>
+          ${dayEvents.length
+            ? dayEvents.map(renderWeekEvent).join('')
+            : '<p class="week__empty">—</p>'}
+        </section>`;
+      }).join('')
+    }</div>`;
+  }
+
+  function renderWeekEvent(event) {
+    const start = parseStart(event);
+    const end = endOf(event);
+    const kid = kidById(event.kidId);
+    const color = kid ? kid.color : 'var(--accent)';
+    const isPast = end && end < new Date();
+
+    const meta = [kid && kid.name, TYPE_LABELS[event.type]].filter(Boolean).join(' · ');
+
+    return `<button type="button" class="week-event${isPast ? ' week-event--past' : ''}"
+      style="--kid-color: ${escapeHtml(color)}"
+      data-event-id="${escapeHtml(event.id)}"
+      title="${escapeHtml([formatTime(start), event.sport, event.opponent, event.location].filter(Boolean).join(' · '))}">
+      <span class="week-event__time">${escapeHtml(formatTime(start))}</span>
+      <span class="week-event__title">${escapeHtml(event.sport || 'Event')}</span>
+      <span class="week-event__meta">${escapeHtml(meta)}</span>
+    </button>`;
+  }
+
+  /** "Aug 9 – 15, 2026", or "Aug 30 – Sep 5, 2026" across a month boundary. */
+  function weekRangeLabel(from, to) {
+    const sameMonth = from.getMonth() === to.getMonth();
+    const left = from.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const right = to.toLocaleDateString(undefined, sameMonth
+      ? { day: 'numeric' }
+      : { month: 'short', day: 'numeric' });
+    return `${left} – ${right}, ${to.getFullYear()}`;
+  }
+
+  function setView(next) {
+    view = next === 'week' ? 'week' : 'list';
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch (err) {
+      /* view preference is nice-to-have; ignore storage failures */
+    }
+
+    const isWeek = view === 'week';
+    $('#view-week-btn').classList.toggle('is-active', isWeek);
+    $('#view-week-btn').setAttribute('aria-pressed', String(isWeek));
+    $('#view-list-btn').classList.toggle('is-active', !isWeek);
+    $('#view-list-btn').setAttribute('aria-pressed', String(!isWeek));
+
+    // The week itself is the date range, so the "When" filter is inert here.
+    $('#week-nav').hidden = !isWeek;
+    $('#filter-range').disabled = isWeek;
+    $('#filter-range-note').hidden = !isWeek;
+
+    renderSchedule();
+  }
+
+  function shiftWeek(weeks) {
+    weekStart = addDays(weekStart, weeks * 7);
+    renderWeek();
+  }
+
   function renderKidList() {
     const list = $('#kid-list');
 
@@ -388,7 +523,7 @@
     hideError('#event-form-error');
 
     const start = event ? parseStart(event) : null;
-    const defaultDate = start || new Date();
+    const defaultDate = start || defaultNewEventDate();
 
     $('#event-kid').value = event ? event.kidId : (filters.kidId !== 'all' ? filters.kidId : state.kids[0].id);
     $('#event-type').value = event ? event.type : 'game';
@@ -403,6 +538,15 @@
     $('#event-notes').value = event ? (event.notes || '') : '';
 
     $('#event-dialog').showModal();
+  }
+
+  /** Today, unless week view is parked on some other week. */
+  function defaultNewEventDate() {
+    if (view === 'week') {
+      const today = startOfToday();
+      if (today < weekStart || today >= addDays(weekStart, 7)) return weekStart;
+    }
+    return new Date();
   }
 
   function submitEventForm(submitEvent) {
@@ -556,7 +700,26 @@
 
   function init() {
     load();
-    render();
+
+    let savedView = null;
+    try {
+      savedView = localStorage.getItem(VIEW_KEY);
+    } catch (err) {
+      /* ignore storage failures */
+    }
+
+    renderKidOptions();
+    renderStats();
+    setView(savedView === 'week' ? 'week' : 'list');
+
+    $('#view-list-btn').addEventListener('click', () => setView('list'));
+    $('#view-week-btn').addEventListener('click', () => setView('week'));
+    $('#week-prev-btn').addEventListener('click', () => shiftWeek(-1));
+    $('#week-next-btn').addEventListener('click', () => shiftWeek(1));
+    $('#week-today-btn').addEventListener('click', () => {
+      weekStart = startOfWeek(new Date());
+      renderWeek();
+    });
 
     $('#add-event-btn').addEventListener('click', () => openEventDialog(null));
     $('#manage-kids-btn').addEventListener('click', openKidsDialog);

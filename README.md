@@ -18,10 +18,18 @@ python3 -m http.server 8000
 - **Kids** — add each kid; every kid gets a color used across the schedule.
 - **Events** — game / practice / tournament / other, with sport, opponent,
   location, start time, duration and notes.
-- **Schedule view** — events grouped by day, with "Today" / "in 3 days"
-  labels and past events dimmed.
+- **Two views**, switched with the List / Week toggle above the schedule:
+  - **List** — events grouped by day, with "Today" / "in 3 days" labels and
+    past events dimmed.
+  - **Week** — a Sunday-to-Saturday grid for one week at a time, with
+    back/forward arrows and a "This week" button. Today's column is
+    highlighted. On narrow screens the seven columns stack into day rows.
+  The chosen view is remembered between visits; week view always opens on
+  the current week.
 - **Filters** — by kid, by event type, by time range (upcoming, next 7 days,
-  past, everything) and free-text search across team, field and notes.
+  past, everything) and free-text search across team, field and notes. Kid,
+  type and search apply to both views; the time range applies to list view
+  only, since week view's range is the week you're looking at.
 - **Summary tiles** — count for the next 7 days, upcoming total, number of
   kids, and when the next event starts.
 - **Import / export** — the whole schedule is one JSON file you can back up
@@ -60,9 +68,12 @@ not empty; clear them from **Manage kids** once you add your own.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Markup, filter panel, and the two `<dialog>` forms |
+| `index.html` | Markup, filter panel, view toggle, and the two `<dialog>` forms |
 | `styles.css` | Design tokens (light + dark), layout, components |
-| `app.js` | State, persistence, filtering, rendering, event wiring |
+| `app.js` | State, persistence, filtering, list/week rendering, event wiring |
+
+The view preference is kept separately under `sideline.view` so it stays out
+of the exported schedule.
 
 ## Possible next steps
 
