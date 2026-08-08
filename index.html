@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Track your kids' games, practices and tournaments in one place.">
+  <title>Sideline — Kids Sports Schedule Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏅</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__brand">
+      <span class="topbar__logo" aria-hidden="true">🏅</span>
+      <div>
+        <h1>Sideline</h1>
+        <p class="topbar__tagline">Every game, practice and tournament in one place.</p>
+      </div>
+    </div>
+    <div class="topbar__actions">
+      <button type="button" class="btn btn--ghost" id="manage-kids-btn">Manage kids</button>
+      <button type="button" class="btn btn--primary" id="add-event-btn">+ Add event</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel filters" aria-labelledby="filters-heading">
+      <h2 id="filters-heading" class="panel__title">Filters</h2>
+
+      <div class="field">
+        <label for="filter-kid">Kid</label>
+        <select id="filter-kid">
+          <option value="all">All kids</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="filter-type">Type</label>
+        <select id="filter-type">
+          <option value="all">All types</option>
+          <option value="game">Games</option>
+          <option value="practice">Practices</option>
+          <option value="tournament">Tournaments</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="filter-range">When</label>
+        <select id="filter-range">
+          <option value="upcoming">Upcoming</option>
+          <option value="week">Next 7 days</option>
+          <option value="past">Past</option>
+          <option value="all">Everything</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="filter-search">Search</label>
+        <input type="search" id="filter-search" placeholder="Team, field, notes…" autocomplete="off">
+      </div>
+
+      <div class="filters__footer">
+        <button type="button" class="btn btn--ghost btn--sm" id="reset-filters-btn">Reset filters</button>
+      </div>
+
+      <h2 class="panel__title panel__title--spaced">Data</h2>
+      <div class="filters__footer filters__footer--stack">
+        <button type="button" class="btn btn--ghost btn--sm" id="export-btn">Export JSON</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="import-btn">Import JSON</button>
+        <input type="file" id="import-input" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <section class="content" aria-labelledby="schedule-heading">
+      <div class="stats" id="stats" role="status" aria-live="polite"></div>
+
+      <h2 id="schedule-heading" class="visually-hidden">Schedule</h2>
+      <div id="schedule"></div>
+
+      <p class="empty" id="empty-state" hidden>
+        Nothing on the schedule yet. Add an event to get started.
+      </p>
+    </section>
+  </main>
+
+  <!-- Event dialog -->
+  <dialog class="dialog" id="event-dialog" aria-labelledby="event-dialog-title">
+    <form method="dialog" class="dialog__form" id="event-form" novalidate>
+      <h2 class="dialog__title" id="event-dialog-title">Add event</h2>
+
+      <div class="grid grid--2">
+        <div class="field">
+          <label for="event-kid">Kid</label>
+          <select id="event-kid" name="kidId" required></select>
+        </div>
+        <div class="field">
+          <label for="event-type">Type</label>
+          <select id="event-type" name="type">
+            <option value="game">Game</option>
+            <option value="practice">Practice</option>
+            <option value="tournament">Tournament</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid--2">
+        <div class="field">
+          <label for="event-sport">Sport</label>
+          <input type="text" id="event-sport" name="sport" list="sport-options" placeholder="Soccer" required>
+          <datalist id="sport-options">
+            <option value="Soccer"></option>
+            <option value="Basketball"></option>
+            <option value="Baseball"></option>
+            <option value="Softball"></option>
+            <option value="Football"></option>
+            <option value="Hockey"></option>
+            <option value="Swimming"></option>
+            <option value="Volleyball"></option>
+            <option value="Lacrosse"></option>
+            <option value="Track"></option>
+            <option value="Tennis"></option>
+            <option value="Wrestling"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="event-opponent">Opponent / detail <span class="hint">(optional)</span></label>
+          <input type="text" id="event-opponent" name="opponent" placeholder="vs. Riverside Rockets">
+        </div>
+      </div>
+
+      <div class="grid grid--3">
+        <div class="field">
+          <label for="event-date">Date</label>
+          <input type="date" id="event-date" name="date" required>
+        </div>
+        <div class="field">
+          <label for="event-time">Start time</label>
+          <input type="time" id="event-time" name="time" required>
+        </div>
+        <div class="field">
+          <label for="event-duration">Minutes</label>
+          <input type="number" id="event-duration" name="duration" min="0" step="5" value="60">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="event-location">Location <span class="hint">(optional)</span></label>
+        <input type="text" id="event-location" name="location" placeholder="Field 3, Memorial Park">
+      </div>
+
+      <div class="field">
+        <label for="event-notes">Notes <span class="hint">(optional)</span></label>
+        <textarea id="event-notes" name="notes" rows="2" placeholder="Arrive 30 min early, bring white jersey"></textarea>
+      </div>
+
+      <p class="form-error" id="event-form-error" role="alert" hidden></p>
+
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--danger-ghost" id="event-delete-btn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-close-dialog>Cancel</button>
+        <button type="submit" class="btn btn--primary" id="event-save-btn">Save event</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Kids dialog -->
+  <dialog class="dialog" id="kids-dialog" aria-labelledby="kids-dialog-title">
+    <div class="dialog__form">
+      <h2 class="dialog__title" id="kids-dialog-title">Manage kids</h2>
+
+      <ul class="kid-list" id="kid-list"></ul>
+
+      <form class="kid-add" id="kid-form" novalidate>
+        <div class="field">
+          <label for="kid-name">Add a kid</label>
+          <input type="text" id="kid-name" name="name" placeholder="Name" required>
+        </div>
+        <button type="submit" class="btn btn--primary">Add</button>
+      </form>
+
+      <p class="form-error" id="kid-form-error" role="alert" hidden></p>
+
+      <div class="dialog__actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-close-dialog>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
